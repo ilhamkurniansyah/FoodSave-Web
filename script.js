@@ -84,6 +84,10 @@ const weeklyStats = {
   foodWaste: [2, 1, 3, 2, 1, 2, 0]
 };
 
+let orders = [];
+let orderSeq = 1;
+const LS_KEY = 'foodsave.state.v1';
+
 /* -------------------------------------------------------------------------
    3. FUZZY LOGIC — SUGENO
    ------------------------------------------------------------------------- */
@@ -97,7 +101,8 @@ function buildMenus() {
     return {
       ...m,
       soldToday: sold,
-      initialStock: m.stock + sold
+      initialStock: m.stock + sold,
+      active: true
     };
   });
 }
@@ -237,6 +242,18 @@ function rupiah(n) {
   return 'Rp ' + new Intl.NumberFormat('id-ID').format(Math.round(n));
 }
 
+/* Nama & deskripsi menu bisa diisi penjual, jadi selalu di-escape sebelum innerHTML. */
+function escapeHtml(value) {
+  return String(value).replace(/[&<>"']/g, (ch) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+  }[ch]));
+}
+
+function placeholderUrl(name) {
+  const text = String(name || 'Menu').replace(/['"\\]/g, '');
+  return 'https://placehold.co/600x400/f5f5f4/78716c?text=' + encodeURIComponent(text);
+}
+
 function pad(n) {
   return String(n).padStart(2, '0');
 }
@@ -294,7 +311,11 @@ function toast(message, type = 'info') {
     : type === 'warn'
       ? '<span class="w-5 h-5 rounded-full bg-amber-400 grid place-items-center text-[11px] text-brand-950">!</span>'
       : '<span class="w-5 h-5 rounded-full bg-white/20 grid place-items-center text-[11px]">i</span>';
-  el.innerHTML = icon + '<span class="flex-1">' + message + '</span>';
+  el.innerHTML = icon;
+  const text = document.createElement('span');
+  text.className = 'flex-1';
+  text.textContent = message;
+  el.appendChild(text);
   wrap.appendChild(el);
   setTimeout(() => {
     el.classList.add('out');
@@ -337,12 +358,13 @@ function syncTimeUI(status, timeLeft) {
    ------------------------------------------------------------------------- */
 function renderCategories() {
   const wrap = document.getElementById('category-filters');
+  const active = activeMenus();
   wrap.innerHTML = CATEGORIES.map((cat) => {
-    const count = cat === 'Semua' ? menus.length : menus.filter((m) => m.category === cat).length;
-    const active = cat === activeCategory;
+    const count = cat === 'Semua' ? active.length : active.filter((m) => m.category === cat).length;
+    const isActive = cat === activeCategory;
     return `<button onclick="setCategory('${cat}')" data-cat="${cat}"
       class="px-4 py-2 rounded-xl text-xs font-bold transition border ${
-        active
+        isActive
           ? 'bg-brand-800 text-white border-brand-800 shadow-sm'
           : 'bg-white text-stone-600 border-stone-200 hover:border-brand-300 hover:text-brand-800'
       }">${cat} <span class="opacity-60">${count}</span></button>`;
@@ -358,6 +380,9 @@ function setCategory(cat) {
 function menuCard(item) {
   const f = item.fuzzy;
   const d = item.discount;
+  const safeName = escapeHtml(item.name);
+  const safeDesc = escapeHtml(item.desc);
+  const safeImage = escapeHtml(item.image || placeholderUrl(item.name));
   const soldOut = item.stock <= 0;
   const disabled = soldOut;
 
@@ -393,8 +418,8 @@ function menuCard(item) {
 
   return `<article class="menu-card bg-white rounded-2xl border ${d > 0 ? 'border-amber-300 ring-1 ring-amber-100' : 'border-stone-200'} overflow-hidden flex flex-col">
     <div class="relative h-40 overflow-hidden bg-stone-100">
-      <img src="${item.image}" alt="${item.name}" loading="lazy"
-           onerror="this.onerror=null;this.src='https://placehold.co/600x400/f5f5f4/78716c?text=${encodeURIComponent(item.name)}'"
+      <img src="${safeImage}" alt="${safeName}" loading="lazy"
+           onerror="this.onerror=null;this.src='${escapeHtml(placeholderUrl(item.name))}'"
            class="w-full h-full object-cover" />
       <div class="absolute inset-x-0 top-0 p-2.5 flex items-start justify-between gap-2">
         <div class="flex gap-1.5">${badge}</div>
@@ -404,11 +429,11 @@ function menuCard(item) {
     </div>
     <div class="p-4 flex-1 flex flex-col">
       <div class="flex items-center justify-between gap-2">
-        <span class="text-[10px] font-bold text-brand-700 bg-brand-50 px-2 py-0.5 rounded-md uppercase tracking-wide">${item.category}</span>
-        <span class="text-[11px] font-bold text-amber-600">★ ${item.rating.toFixed(1)}</span>
+        <span class="text-[10px] font-bold text-brand-700 bg-brand-50 px-2 py-0.5 rounded-md uppercase tracking-wide">${escapeHtml(item.category)}</span>
+        <span class="text-[11px] font-bold text-amber-600">★ ${Number(item.rating || 0).toFixed(1)}</span>
       </div>
-      <h3 class="font-bold text-sm text-stone-900 mt-2 leading-snug">${item.name}</h3>
-      <p class="text-[11px] text-stone-500 mt-1 leading-relaxed line-clamp-2">${item.desc}</p>
+      <h3 class="font-bold text-sm text-stone-900 mt-2 leading-snug">${safeName}</h3>
+      <p class="text-[11px] text-stone-500 mt-1 leading-relaxed line-clamp-2">${safeDesc}</p>
       <p class="text-[10px] text-stone-400 mt-1.5">Terjual <strong class="text-stone-600">${item.soldToday}</strong> porsi hari ini</p>
       <div class="mt-auto pt-3 flex items-end justify-between gap-2 border-t border-stone-100">
         ${priceHTML}
@@ -438,8 +463,8 @@ function renderAdminTable(evaluated, status) {
       const laris = m.fuzzy.mu.sales.laris >= 0.5;
       return `<tr onclick="openFuzzy(${m.id})" class="cursor-pointer transition ${m.discount > 0 ? 'bg-amber-50/50 hover:bg-amber-50' : 'hover:bg-stone-50'}">
         <td class="py-2.5 px-2.5">
-          <p class="font-semibold text-stone-800 text-[13px] leading-tight">${m.name}</p>
-          <p class="text-[10px] text-stone-400 mt-0.5">${m.category}</p>
+          <p class="font-semibold text-stone-800 text-[13px] leading-tight">${escapeHtml(m.name)}</p>
+          <p class="text-[10px] text-stone-400 mt-0.5">${escapeHtml(m.category)}</p>
         </td>
         <td class="py-2.5 px-2">
           <div class="flex items-center gap-1" onclick="event.stopPropagation()">
@@ -476,8 +501,9 @@ function renderAdminTable(evaluated, status) {
 }
 
 function renderKPI(evaluated, status) {
-  const totalStock = menus.reduce((a, m) => a + m.stock, 0);
-  const totalInitial = menus.reduce((a, m) => a + m.initialStock, 0);
+  const active = activeMenus();
+  const totalStock = active.reduce((a, m) => a + m.stock, 0);
+  const totalInitial = active.reduce((a, m) => a + m.initialStock, 0);
   const discounted = evaluated.filter((m) => m.discount > 0);
   const avg = evaluated.length ? evaluated.reduce((a, m) => a + m.discount, 0) / evaluated.length : 0;
   const potential = evaluated.reduce((a, m) => a + m.fuzzy.saved * m.stock, 0);
@@ -485,7 +511,7 @@ function renderKPI(evaluated, status) {
   document.getElementById('kpi-stock').textContent = totalStock;
   document.getElementById('kpi-stock-max').textContent = totalInitial;
   document.getElementById('kpi-discount').textContent = discounted.length;
-  document.getElementById('kpi-menu-total').textContent = menus.length;
+  document.getElementById('kpi-menu-total').textContent = active.length;
   document.getElementById('kpi-avg').textContent = avg.toFixed(1);
   document.getElementById('kpi-save').textContent = rupiah(potential);
 
@@ -516,6 +542,11 @@ function renderHero(evaluated) {
   document.getElementById('hero-promo-count').textContent = active.length;
 }
 
+/* Menu nonaktif tetap tersimpan, tapi tidak ikut toko, KPI, filter, dan simulator. */
+function activeMenus() {
+  return menus.filter((m) => m.active !== false);
+}
+
 /* -------------------------------------------------------------------------
    9. MASTER RENDER
    ------------------------------------------------------------------------- */
@@ -524,7 +555,7 @@ function updateSimulation() {
   const timeLeft = minutesToClose();
   const demandKey = STORE.demand;
 
-  const evaluated = menus.map((m) => {
+  const evaluated = activeMenus().map((m) => {
     const f = evaluateMenu(m, timeLeft, demandKey);
     return { ...m, fuzzy: f, discount: f.discount };
   });
@@ -534,6 +565,8 @@ function updateSimulation() {
   renderKPI(evaluated, status);
   renderAdminTable(evaluated, status);
   syncSaleSimulator(evaluated);
+  renderOrders();
+  renderMenuManager();
 
   // Grid toko: diskon terbesar naik ke atas
   const query = (document.getElementById('search-menu')?.value || '').toLowerCase().trim();
@@ -553,6 +586,7 @@ function updateSimulation() {
   document.getElementById('menu-empty').classList.toggle('hidden', visible.length > 0);
 
   renderCart();
+  saveState();
 }
 
 /* -------------------------------------------------------------------------
@@ -589,11 +623,11 @@ function renderCart() {
     empty.classList.add('hidden');
     items.classList.remove('hidden');
     items.innerHTML = lines.map((l) => `<div class="flex gap-3">
-      <img src="${l.menu.image}" alt="" class="w-16 h-16 rounded-xl object-cover bg-stone-100 shrink-0"
+      <img src="${escapeHtml(l.menu.image || placeholderUrl(l.menu.name))}" alt="" class="w-16 h-16 rounded-xl object-cover bg-stone-100 shrink-0"
            onerror="this.onerror=null;this.src='https://placehold.co/120x120/f5f5f4/78716c?text=%20'" />
       <div class="flex-1 min-w-0">
         <div class="flex items-start justify-between gap-2">
-          <p class="font-bold text-[13px] text-stone-900 leading-snug">${l.menu.name}</p>
+          <p class="font-bold text-[13px] text-stone-900 leading-snug">${escapeHtml(l.menu.name)}</p>
           <button onclick="removeLine(${l.menu.id})" class="text-stone-400 hover:text-rose-600 shrink-0">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
           </button>
@@ -636,7 +670,11 @@ function renderCart() {
 
 function addToCart(id) {
   const menu = menus.find((m) => m.id === id);
-  if (!menu || menu.stock <= 0) {
+  if (!menu || menu.active === false) {
+    toast('Menu ini sedang tidak tersedia.', 'warn');
+    return;
+  }
+  if (menu.stock <= 0) {
     toast('Stok menu ini sudah habis.', 'warn');
     return;
   }
@@ -647,7 +685,6 @@ function addToCart(id) {
   menu.soldToday += 1;
 
   updateSimulation();
-  persistCart();
   const f = evaluateMenu(menu, Math.max(0, minutesToClose()), STORE.demand);
   toast(f.discount > 0
     ? menu.name + ' masuk keranjang · hemat ' + f.discount + '%'
@@ -671,7 +708,6 @@ function changeQty(id, delta) {
     if (line.qty <= 0) cart = cart.filter((l) => l.id !== id);
   }
   updateSimulation();
-  persistCart();
 }
 
 function removeLine(id) {
@@ -683,7 +719,6 @@ function removeLine(id) {
   }
   cart = cart.filter((l) => l.id !== id);
   updateSimulation();
-  persistCart();
 }
 
 function changeStock(id, delta) {
@@ -704,7 +739,6 @@ function changeSold(id, delta) {
   menu.soldToday = next;
   menu.stock = menu.initialStock - next;
   updateSimulation();
-  persistCart();
 }
 
 /* -------------------------------------------------------------------------
@@ -712,7 +746,7 @@ function changeSold(id, delta) {
    ------------------------------------------------------------------------- */
 function saleMenuId() {
   const sel = document.getElementById('sale-menu-select');
-  return Number(sel?.value) || menus[0]?.id || 1;
+  return Number(sel?.value) || activeMenus()[0]?.id || 0;
 }
 
 function onSaleMenuChange() {
@@ -736,22 +770,35 @@ function presetSale(level) {
   menu.soldToday = Math.round(menu.initialStock * share);
   menu.stock = menu.initialStock - menu.soldToday;
   updateSimulation();
-  persistCart();
 }
 
 function syncSaleSimulator(evaluated) {
   const sel = document.getElementById('sale-menu-select');
   if (!sel) return;
 
-  // Isi dropdown sekali saja
-  if (sel.options.length !== menus.length) {
-    sel.innerHTML = menus
-      .map((m) => `<option value="${m.id}">${m.name}</option>`)
+  const active = activeMenus();
+  // Bangun ulang dropdown saat menu ditambah/diedit/dinonaktifkan.
+  const signature = active.map((m) => m.id + ':' + m.name).join('|');
+  if (sel.dataset.sig !== signature) {
+    sel.innerHTML = active
+      .map((m) => `<option value="${m.id}">${escapeHtml(m.name)}</option>`)
       .join('');
-    if (!sel.value) sel.value = menus[0]?.id;
+    sel.dataset.sig = signature;
   }
 
-  const menu = menus.find((m) => m.id === Number(sel.value)) || menus[0];
+  if (active.length === 0) {
+    sel.value = '';
+    document.getElementById('sale-sold-val').textContent = '0 porsi';
+    document.getElementById('sale-result').textContent = 'Tidak ada menu aktif. Aktifkan menu dari daftar kelola.';
+    ['sepi', 'sedang', 'laris'].forEach((key) => {
+      document.getElementById('sale-mu-' + key).textContent = '0.00';
+    });
+    return;
+  }
+
+  if (!active.some((m) => String(m.id) === sel.value)) sel.value = active[0].id;
+
+  const menu = active.find((m) => m.id === Number(sel.value)) || active[0];
   const row = evaluated.find((m) => m.id === menu.id) || menu;
   const total = menu.initialStock;
 
@@ -792,8 +839,10 @@ function checkout() {
   weeklyStats.normalSales[idx] += normal;
   weeklyStats.discountSaved[idx] += saved;
 
+  recordOrder(lines, subtotal, total);
+
   document.getElementById('receipt-body').innerHTML = lines.map((l) => `<div class="flex justify-between gap-3">
-      <span class="text-stone-600"><span class="font-bold text-stone-900">${l.qty}×</span> ${l.menu.name}</span>
+      <span class="text-stone-600"><span class="font-bold text-stone-900">${l.qty}×</span> ${escapeHtml(l.menu.name)}</span>
       <span class="font-semibold text-stone-900 whitespace-nowrap">${rupiah(l.finalPrice * l.qty)}</span>
     </div>`).join('');
   document.getElementById('receipt-total').textContent = rupiah(total);
@@ -804,7 +853,6 @@ function checkout() {
 
   cart = [];
   closeCart();
-  persistCart();
   updateSimulation();
   updateAnalyticsBadges();
   if (chartInstance) renderChart();
@@ -959,6 +1007,11 @@ function closeFuzzy() {
    13. NAVIGASI VIEW
    ------------------------------------------------------------------------- */
 function showAdmin() {
+  if (!isAdminLoggedIn()) {
+    showLogin();
+    return;
+  }
+  document.getElementById('view-login').classList.add('hidden');
   document.getElementById('view-store').classList.add('hidden');
   document.getElementById('view-admin').classList.remove('hidden');
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -968,6 +1021,7 @@ function showAdmin() {
 }
 
 function showStore() {
+  document.getElementById('view-login').classList.add('hidden');
   document.getElementById('view-admin').classList.add('hidden');
   document.getElementById('view-store').classList.remove('hidden');
   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -977,6 +1031,7 @@ function showStore() {
 /* Kembali ke halaman toko lalu gulir ke bagian tertentu.
    Dipakai oleh menu navbar supaya tetap berfungsi dari Panel Penjual. */
 function gotoSection(id) {
+  document.getElementById('view-login').classList.add('hidden');
   document.getElementById('view-admin').classList.add('hidden');
   document.getElementById('view-store').classList.remove('hidden');
   updateSimulation();
@@ -1051,7 +1106,10 @@ function onCloseTimeChange(value) {
 
 function resetDemo() {
   menus = buildMenus();
+  orders = [];
+  orderSeq = 1;
   cart = [];
+  try { localStorage.removeItem(LS_KEY); } catch (err) { /* penyimpanan diblokir */ }
   STORE.close = 21 * 60;
   STORE.open = 8 * 60;
   STORE.demand = 'sedang';
@@ -1066,12 +1124,12 @@ function resetDemo() {
   const closeInput = document.getElementById('close-time-input');
   if (closeInput) closeInput.value = '21:00';
 
+  resetMenuForm();
   syncSliderBounds();
   renderCategories();
   updateSimulation();
   updateAnalyticsBadges();
   if (chartInstance) renderChart();
-  persistCart();
   toast('Data demo direset ke kondisi awal.', 'info');
 }
 
@@ -1122,80 +1180,343 @@ function renderChart() {
 }
 
 /* -------------------------------------------------------------------------
-   16. PERSISTENSI LOCALSTORAGE
+   16. PENYIMPANAN (localStorage)
    ------------------------------------------------------------------------- */
-function persistCart() {
+function normalizeMenu(m) {
+  const sold = Math.max(0, Number(m.soldToday) || 0);
+  const initial = Math.max(0, Number(m.initialStock) || (Number(m.stock) || 0) + sold);
+  const soldClamped = Math.min(sold, initial);
+  return {
+    ...m,
+    price: Math.max(0, Number(m.price) || 0),
+    rating: Number(m.rating) || 4.5,
+    initialStock: initial,
+    soldToday: soldClamped,
+    stock: initial - soldClamped,
+    active: m.active !== false
+  };
+}
+
+function saveState() {
   try {
-    localStorage.setItem('foodsave-cart', JSON.stringify(cart));
-    localStorage.setItem('foodsave-menus', JSON.stringify(menus.map(m => ({
-      id: m.id,
-      name: m.name,
-      soldToday: m.soldToday,
-      stock: m.stock,
-      price: m.price,
-      category: m.category
-    }))));
-    localStorage.setItem('foodsave-store', JSON.stringify(STORE));
-    localStorage.setItem('foodsave-weekly-stats', JSON.stringify(weeklyStats));
-    localStorage.setItem('foodsave-active-category', activeCategory);
-  } catch (e) {
-    console.warn('Gagal menyimpan localStorage', e);
+    localStorage.setItem(LS_KEY, JSON.stringify({
+      menus, orders, cart,
+      store: STORE,
+      weeklyStats,
+      activeCategory
+    }));
+  } catch (err) {
+    // Penyimpanan penuh/diblokir: aplikasi tetap jalan di memori.
   }
 }
 
-function loadCart() {
+function loadState() {
   try {
-    const cartData = localStorage.getItem('foodsave-cart');
-    const menusData = localStorage.getItem('foodsave-menus');
-    const storeData = localStorage.getItem('foodsave-store');
-    const statsData = localStorage.getItem('foodsave-weekly-stats');
-    const categoryData = localStorage.getItem('foodsave-active-category');
-    
-    if (cartData) cart.splice(0, cart.length, ...JSON.parse(cartData));
-    if (menusData) {
-      const parsed = JSON.parse(menusData);
-      menus.forEach((m, i) => {
-        if (parsed[i]) {
-          m.soldToday = parsed[i].soldToday;
-          m.stock = parsed[i].stock;
-        }
-      });
-    }
-    if (storeData) {
-      const s = JSON.parse(storeData);
-      STORE.mode = s.mode || 'demo';
-      STORE.demoNow = s.demoNow || 17 * 60;
-      STORE.close = s.close || 21 * 60;
-      STORE.open = s.open || 8 * 60;
-      STORE.demand = s.demand || 'sedang';
-    }
-    if (statsData) weeklyStats = JSON.parse(statsData);
-    if (categoryData) activeCategory = categoryData;
-  } catch (e) {
-    console.warn('Gagal memuat localStorage, menggunakan default', e);
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return false;
+    const saved = JSON.parse(raw);
+    if (!Array.isArray(saved.menus) || saved.menus.length === 0) return false;
+    menus = saved.menus.map(normalizeMenu);
+    orders = Array.isArray(saved.orders)
+      ? saved.orders.filter((o) => o && Array.isArray(o.items))
+      : [];
+    orderSeq = orders.reduce((a, o) => Math.max(a, Number(o.id) || 0), 0) + 1;
+    if (Array.isArray(saved.cart)) cart = saved.cart;
+    if (saved.store) Object.assign(STORE, saved.store);
+    if (saved.weeklyStats) Object.assign(weeklyStats, saved.weeklyStats);
+    if (saved.activeCategory) activeCategory = saved.activeCategory;
+    return true;
+  } catch (err) {
+    return false;
   }
 }
 
 /* -------------------------------------------------------------------------
-   17. EKSPORT / IMPOR data
+   17. RIWAYAT PESANAN & REKAP OMZET
+   ------------------------------------------------------------------------- */
+function summarizeOrders(list) {
+  return list.reduce((acc, o) => {
+    acc.count += 1;
+    acc.revenue += Number(o.total) || 0;
+    acc.saved += Number(o.saved) || 0;
+    acc.portions += (o.items || []).reduce((n, i) => n + (Number(i.qty) || 0), 0);
+    return acc;
+  }, { count: 0, revenue: 0, saved: 0, portions: 0 });
+}
+
+function recordOrder(lines, subtotal, total) {
+  orders.unshift({
+    id: orderSeq++,
+    time: Math.round(nowMinutes()),
+    items: lines.map((l) => ({
+      id: l.menu.id,
+      name: l.menu.name,
+      qty: l.qty,
+      unitPrice: l.finalPrice,
+      normalPrice: l.menu.price,
+      discount: l.discount
+    })),
+    total,
+    saved: subtotal - total
+  });
+  // shortcut: simpan 100 pesanan terakhir saja; angkat batas ini saat data pindah ke backend.
+  orders = orders.slice(0, 100);
+}
+
+function renderOrders() {
+  const sum = summarizeOrders(orders);
+  const setText = (id, value) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = value;
+  };
+  setText('recap-count', sum.count);
+  setText('recap-revenue', rupiah(sum.revenue));
+  setText('recap-saved', rupiah(sum.saved));
+  setText('recap-portions', sum.portions);
+
+  const body = document.getElementById('order-history-body');
+  if (!body) return;
+  if (orders.length === 0) {
+    body.innerHTML = '<tr><td colspan="4" class="py-8 text-center text-xs text-stone-400">Belum ada pesanan. Lakukan pemesanan dari halaman toko.</td></tr>';
+    return;
+  }
+
+  body.innerHTML = orders.map((o) => {
+    const items = o.items.map((i) => i.qty + '× ' + escapeHtml(i.name)).join(', ');
+    return `<tr>
+      <td class="py-2.5 px-3 whitespace-nowrap font-mono text-[11px] text-stone-500">${fmtClockDot(o.time)}</td>
+      <td class="py-2.5 px-3 text-[12px] text-stone-700">${items}</td>
+      <td class="py-2.5 px-3 text-right font-semibold text-stone-900 whitespace-nowrap">${rupiah(o.total)}</td>
+      <td class="py-2.5 px-3 text-right whitespace-nowrap ${o.saved > 0 ? 'font-bold text-leaf-600' : 'text-stone-400'}">${o.saved > 0 ? rupiah(o.saved) : '—'}</td>
+    </tr>`;
+  }).join('');
+}
+
+/* -------------------------------------------------------------------------
+   18. KELOLA MENU
+   ------------------------------------------------------------------------- */
+function nextMenuId() {
+  return menus.reduce((a, m) => Math.max(a, Number(m.id) || 0), 0) + 1;
+}
+
+function setMenuTotal(menu, total) {
+  menu.initialStock = Math.max(0, Math.round(total));
+  menu.soldToday = Math.min(menu.soldToday, menu.initialStock);
+  menu.stock = menu.initialStock - menu.soldToday;
+}
+
+function submitMenuForm(event) {
+  event.preventDefault();
+  const id = Number(document.getElementById('mm-id').value) || null;
+  const name = document.getElementById('mm-name').value.trim();
+  const category = document.getElementById('mm-category').value;
+  const price = Math.max(0, Math.round(Number(document.getElementById('mm-price').value) || 0));
+  const total = Math.max(0, Math.round(Number(document.getElementById('mm-total').value) || 0));
+  const desc = document.getElementById('mm-desc').value.trim();
+  const image = document.getElementById('mm-image').value.trim();
+
+  if (!name || price <= 0) {
+    toast('Nama dan harga menu wajib diisi.', 'warn');
+    return;
+  }
+
+  if (id) {
+    const menu = menus.find((m) => m.id === id);
+    if (!menu) return;
+    menu.name = name;
+    menu.category = category;
+    menu.price = price;
+    if (desc) menu.desc = desc;
+    if (image) menu.image = image;
+    setMenuTotal(menu, total);
+    toast('Menu diperbarui: ' + name, 'success');
+  } else {
+    menus.push({
+      id: nextMenuId(),
+      name,
+      category,
+      desc: desc || 'Menu baru dari dapur Bu Sari.',
+      price,
+      stock: total,
+      soldToday: 0,
+      initialStock: total,
+      rating: 4.5,
+      isBundle: false,
+      active: true,
+      image: image || placeholderUrl(name)
+    });
+    toast('Menu ditambahkan: ' + name, 'success');
+  }
+
+  resetMenuForm();
+  renderCategories();
+  updateSimulation();
+}
+
+function startEditMenu(id) {
+  const menu = menus.find((m) => m.id === id);
+  if (!menu) return;
+  document.getElementById('mm-id').value = menu.id;
+  document.getElementById('mm-name').value = menu.name;
+  document.getElementById('mm-category').value = menu.category;
+  document.getElementById('mm-price').value = menu.price;
+  document.getElementById('mm-total').value = menu.initialStock;
+  document.getElementById('mm-desc').value = menu.desc || '';
+  document.getElementById('mm-image').value = /^https?:/i.test(menu.image || '') ? menu.image : '';
+  document.getElementById('mm-submit').textContent = 'Simpan perubahan';
+  document.getElementById('mm-cancel').classList.remove('hidden');
+  document.getElementById('menu-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
+}
+
+function resetMenuForm() {
+  const form = document.getElementById('menu-form');
+  if (!form) return;
+  form.reset();
+  document.getElementById('mm-id').value = '';
+  document.getElementById('mm-submit').textContent = 'Tambah menu';
+  document.getElementById('mm-cancel').classList.add('hidden');
+}
+
+function toggleMenuActive(id) {
+  const menu = menus.find((m) => m.id === id);
+  if (!menu) return;
+  menu.active = menu.active === false;
+
+  // Kalau menu dinonaktifkan, keluarkan dari keranjang dan kembalikan stoknya.
+  if (!menu.active) {
+    const line = cart.find((l) => l.id === id);
+    if (line) {
+      menu.stock += line.qty;
+      menu.soldToday = Math.max(0, menu.soldToday - line.qty);
+      cart = cart.filter((l) => l.id !== id);
+    }
+  }
+
+  toast((menu.active ? 'Menu diaktifkan: ' : 'Menu dinonaktifkan: ') + menu.name, 'info');
+  renderCategories();
+  updateSimulation();
+}
+
+function renderMenuManager() {
+  const body = document.getElementById('menu-manage-body');
+  if (!body) return;
+
+  body.innerHTML = menus.map((m) => {
+    const active = m.active !== false;
+    return `<tr class="${active ? '' : 'opacity-60'}">
+      <td class="py-2.5 px-3">
+        <p class="font-semibold text-stone-800 text-[13px] leading-tight">${escapeHtml(m.name)}</p>
+        <p class="text-[10px] text-stone-400 mt-0.5">${escapeHtml(m.category)}</p>
+      </td>
+      <td class="py-2.5 px-3 text-[13px] text-stone-700 whitespace-nowrap">${rupiah(m.price)}</td>
+      <td class="py-2.5 px-3 text-[13px] text-stone-700 whitespace-nowrap">${m.stock} / ${m.initialStock}</td>
+      <td class="py-2.5 px-3">
+        ${active
+          ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700">Aktif</span>'
+          : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-stone-100 text-stone-500">Nonaktif</span>'}
+      </td>
+      <td class="py-2.5 px-3 text-right whitespace-nowrap">
+        <button onclick="startEditMenu(${m.id})" class="text-[11px] font-bold text-brand-700 hover:text-brand-800 px-1.5">Edit</button>
+        <button onclick="toggleMenuActive(${m.id})" class="text-[11px] font-bold ${active ? 'text-rose-600 hover:text-rose-700' : 'text-leaf-600 hover:text-leaf-700'} px-1.5">${active ? 'Nonaktifkan' : 'Aktifkan'}</button>
+      </td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="5" class="py-8 text-center text-xs text-stone-400">Belum ada menu.</td></tr>';
+}
+
+/* -------------------------------------------------------------------------
+   19. LOGIN DEMO PANEL PENJUAL
+   ------------------------------------------------------------------------- */
+const ADMIN_PASSWORD = (typeof window !== 'undefined' && window.ADMIN_PASSWORD) || '';
+// Demo: password berasal dari .env → config.js (lihat scripts/env-to-config.cjs).
+
+const ADMIN_SESSION_KEY = 'foodsave.admin';
+let adminSessionMemory = false;
+
+function isAdminLoggedIn() {
+  if (adminSessionMemory) return true;
+  try {
+    return sessionStorage.getItem(ADMIN_SESSION_KEY) === '1';
+  } catch (err) {
+    return false;
+  }
+}
+
+function rememberAdminSession(on) {
+  adminSessionMemory = on;
+  try {
+    if (on) sessionStorage.setItem(ADMIN_SESSION_KEY, '1');
+    else sessionStorage.removeItem(ADMIN_SESSION_KEY);
+  } catch (err) {
+    // Storage diblokir: sesi tetap jalan di memori selama tab ini hidup.
+  }
+}
+
+function showLogin() {
+  document.getElementById('view-store').classList.add('hidden');
+  document.getElementById('view-admin').classList.add('hidden');
+  document.getElementById('view-login').classList.remove('hidden');
+  document.getElementById('login-error').classList.add('hidden');
+
+  const input = document.getElementById('login-password');
+  input.value = '';
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+  requestAnimationFrame(() => input.focus());
+}
+
+function submitLogin(event) {
+  event.preventDefault();
+  const input = document.getElementById('login-password');
+  const error = document.getElementById('login-error');
+
+  if (!ADMIN_PASSWORD) {
+    error.textContent = 'Password belum dikonfigurasi. Jalankan: node scripts/env-to-config.cjs';
+    error.classList.remove('hidden');
+    return;
+  }
+
+  if (input.value === ADMIN_PASSWORD) {
+    rememberAdminSession(true);
+    error.classList.add('hidden');
+    input.value = '';
+    toast('Masuk sebagai penjual.', 'success');
+    showAdmin();
+    return;
+  }
+
+  error.textContent = 'Password salah. Coba lagi.';
+  error.classList.remove('hidden');
+  input.value = '';
+  input.focus();
+}
+
+function logoutAdmin() {
+  rememberAdminSession(false);
+  toast('Kamu sudah keluar dari panel penjual.', 'info');
+  showStore();
+}
+
+/* -------------------------------------------------------------------------
+   20. EKSPORT / IMPOR
    ------------------------------------------------------------------------- */
 function exportData() {
   const data = {
-    menus: menus.map(m => ({
+    menus: menus.map((m) => ({
       id: m.id, name: m.name, category: m.category,
       price: m.price, stock: m.stock, soldToday: m.soldToday,
+      initialStock: m.initialStock, rating: m.rating, active: m.active !== false,
       isBundle: m.isBundle, image: m.image, desc: m.desc
     })),
-    cart: cart,
+    orders,
+    cart,
     store: { ...STORE },
     weeklyStats: { ...weeklyStats },
-    activeCategory: activeCategory
+    activeCategory
   };
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = 'foodsave-backup-' + new Date().toISOString().slice(0,10) + '.json';
+  a.download = 'foodsave-backup-' + new Date().toISOString().slice(0, 10) + '.json';
   a.click();
   URL.revokeObjectURL(url);
   toast('Data diekspor berhasil.', 'success');
@@ -1205,49 +1526,35 @@ function importData() {
   const input = document.createElement('input');
   input.type = 'file';
   input.accept = '.json';
-  input.onchange = e => {
+  input.onchange = (e) => {
     const file = e.target.files[0];
     if (!file) return;
     const reader = new FileReader();
-    reader.onload = f => {
+    reader.onload = (f) => {
       try {
         const data = JSON.parse(f.target.result);
-        
-        // Validasi struktur data
-        if (!data.menus || !data.store) {
-          toast('File backup tidak valid (missing menus atau store).', 'warn');
+        if (!Array.isArray(data.menus) || !data.store) {
+          toast('File backup tidak valid (menus/store hilang).', 'warn');
           return;
         }
-        
-        // Konfirmasi pengirisan data (hapus data saat ini?)
-        if (!confirm('Mengganti data saat ini dengan data yang diekspor? Semua perubahan tidak akan tersimpan.')) {
-          return;
-        }
-        
-        menus = data.menus.map((m, i) => ({
-          ...DEFAULT_MENUS.find(d => d.id === m.id) || { id: m.id, name: m.name },
-          soldToday: m.soldToday ?? 0,
-          initialStock: DEFAULT_SOLD[m.id] ?? m.stock + 0,
-          ...m
-        }));
-        
-        cart = data.cart || [];
-        STORE = { ...data.store };
-        weeklyStats = data.weeklyStats || {
-          labels: ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu (hari ini)'],
-          normalSales: [42, 45, 38, 44, 50, 35, 0],
-          discountSaved: [10, 8, 14, 9, 11, 12, 0],
-          foodWaste: [2, 1, 3, 2, 1, 2, 0]
-        };
+        if (!confirm('Timpa data saat ini dengan isi file backup?')) return;
+
+        menus = data.menus.map(normalizeMenu);
+        orders = Array.isArray(data.orders)
+          ? data.orders.filter((o) => o && Array.isArray(o.items))
+          : [];
+        orderSeq = orders.reduce((a, o) => Math.max(a, Number(o.id) || 0), 0) + 1;
+        cart = Array.isArray(data.cart) ? data.cart : [];
+        Object.assign(STORE, data.store);
+        if (data.weeklyStats) Object.assign(weeklyStats, data.weeklyStats);
         activeCategory = data.activeCategory || 'Semua';
-        
+
+        renderCategories();
         updateSimulation();
         updateAnalyticsBadges();
-        renderCategories();
-        renderCart();
-        toast('Data berhasil dimasuki.', 'success');
+        toast('Data berhasil diimpor.', 'success');
       } catch (err) {
-        toast('Gagal memparsing file: ' + err.message, 'warn');
+        toast('Gagal membaca file: ' + err.message, 'warn');
       }
     };
     reader.readAsText(file);
@@ -1256,15 +1563,13 @@ function importData() {
 }
 
 /* -------------------------------------------------------------------------
-   18. INIT
+   21. INIT
    ------------------------------------------------------------------------- */
 function init() {
-  loadCart();
-  menus = buildMenus(); // Rebuild to ensure initialStock is correct after load
+  if (!loadState()) menus = buildMenus();
   renderCategories();
   syncSliderBounds();
   updateSimulation();
-  persistCart();
   updateAnalyticsBadges();
 
   document.getElementById('demand-select').value = STORE.demand;
