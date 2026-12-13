@@ -8,12 +8,6 @@ Cukup buka `index.html` di browser (klik dua kali). Semua library (Tailwind & Ch
 
 Kalau ingin lewat server lokal:
 
-```powershell
-cd C:\Users\AZKA\FoodSave-Web
-python -m http.server 8000
-# buka http://localhost:8000
-```
-
 ## Skenario demo (±3 menit)
 
 Panel jam ada di **bar cokelat gelap di bawah navbar** — selalu terlihat saat halaman digulir. Slider-nya dibatasi pada jam operasional (08.00–21.00), jadi toko selalu tampil **Buka**.
