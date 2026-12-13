@@ -6,7 +6,21 @@ Website jualan rumah makan yang memberi **diskon otomatis menjelang jam tutup** 
 
 Cukup buka `index.html` di browser (klik dua kali). Semua library (Tailwind & Chart.js) sudah disimpan di folder `vendor/`, jadi **tetap jalan tanpa internet**. Gambar menu diambil dari Unsplash — kalau offline, otomatis diganti placeholder.
 
-Kalau ingin lewat server lokal:
+## Login panel penjual (demo)
+
+Panel Penjual dibuka lewat gerbang login sederhana:
+
+- Password dibaca dari `.env` (key `ADMIN_PASSWORD`), lalu di-generate ke `config.js`:
+
+  ```bash
+  # ubah password di .env, lalu:
+  node scripts/env-to-config.cjs
+  ```
+
+  `.env` dan `config.js` sudah masuk `.gitignore`, jadi password tidak ikut ter-commit. Kalau `config.js` belum ada, halaman login menampilkan pesan untuk menjalankan skrip tersebut.
+- Sesi disimpan di `sessionStorage` — bertahan saat halaman di-refresh (Panel Penjual bisa dibuka tanpa login ulang), otomatis hilang saat tab ditutup. Tombol **Keluar** tersedia di header Panel Penjual.
+- Tombol **← Kembali ke toko** di halaman login mengembalikan ke toko tanpa masuk.
+- Ini **bukan pengamanan**: password terlihat di source, data admin tetap ada di `localStorage`, dan `showAdmin()` masih bisa dipanggil dari console. Gerbang ini hanya untuk alur demo.
 
 ## Skenario demo (±3 menit)
 
@@ -20,7 +34,7 @@ Panel jam ada di **bar cokelat gelap di bawah navbar** — selalu terlihat saat 
 5. Klik **"30 mnt"** → 20.30. Diskon naik jadi ±28% (bisa sampai 40% jika permintaan di-set **Rendah**).
 6. Klik **"10 mnt"** → 20.50, diskon hampir maksimal.
 7. Ubah **Permintaan → Tinggi** → diskon turun (menjadi ±16%), karena pembeli masih ramai.
-8. Buka **Panel Penjual** → lihat tabel μ (derajat keanggotaan), KPI, grafik, dan **klik salah satu baris** untuk detail aturan fuzzy.
+8. Buka **Panel Penjual** (password demo dari `.env`) → lihat tabel μ (derajat keanggotaan), KPI, grafik, dan **klik salah satu baris** untuk detail aturan fuzzy.
 9. **Uji penjualan:** di kartu *Simulasi penjualan hari ini*, pilih **Ayam Penyet** → angkanya sudah 42 dari 56 porsi (laris) → diskon **0%**. Pilih **Donat** → 4 dari 20 porsi (sepi) → diskon **28%**. Tekan **Set laris** pada Donat → Donat langsung keluar dari daftar diskon dan harga kembali normal.
 10. Klik **"Menu Hari Ini"** di navbar (atau tombol **← Menu Hari Ini**) untuk kembali ke toko.
 
@@ -40,6 +54,15 @@ Tiga cara mengubahnya:
 3. **Transaksi toko** — setiap pembelian menambah "terjual" dan mengurangi stok.
 
 Menu yang laris (≥ ±72% porsinya sudah terjual) mendapat faktor penjualan **×0**, sehingga **otomatis keluar dari daftar diskon** berapa pun jamnya.
+
+## Riwayat pesanan & kelola menu
+
+Panel Penjual punya dua kartu tambahan:
+
+- **Riwayat pesanan hari ini** — setiap klik **Pesan Sekarang** tercatat: jam demo, rincian item, total, dan hemat pembeli. Di atas tabel ada rekap jumlah pesanan, omzet, hemat, dan porsi terjual.
+- **Kelola menu** — tambah menu baru (nama, kategori, harga, total porsi, deskripsi, URL gambar), edit menu yang ada, atau nonaktifkan/aktifkan. Menu nonaktif hilang dari toko, KPI, filter kategori, dan simulator penjualan, tetapi riwayat pesanannya tetap.
+- Menu, stok, penjualan, dan riwayat disimpan otomatis di `localStorage` browser, jadi tidak hilang saat halaman di-refresh. **Reset data demo** mengembalikan menu default dan mengosongkan riwayat.
+- Mengubah **total porsi** ikut menyesuaikan stok; angka terjual dipotong bila total baru lebih kecil.
 
 ## Variabel fuzzy
 
@@ -82,6 +105,9 @@ Contoh 2: stok 14 porsi, sisa 30 menit, terjual 42 dari 56 (laris), permintaan s
 FoodSave-Web/
 ├─ index.html   # halaman toko + panel penjual + modal fuzzy
 ├─ script.js    # data menu, engine fuzzy, jam demo, keranjang, grafik
+├─ config.js    # dibuat dari .env (password login demo), tidak di-commit
+├─ .env         # ADMIN_PASSWORD=..., tidak di-commit
+├─ scripts/     # env-to-config.cjs: generate config.js dari .env
 ├─ style.css    # font, kartu menu, slider, bar μ, toast
 └─ vendor/      # Tailwind + Chart.js (offline-ready)
 ```

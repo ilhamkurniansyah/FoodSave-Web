@@ -1,0 +1,3 @@
+# Password login demo dibaca dari .env dan di-generate ke config.js
+.env
+config.js
