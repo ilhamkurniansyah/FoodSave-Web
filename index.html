@@ -1,202 +1,570 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>FoodSave - Smart Canteen & Fuzzy Discount System</title>
-    <!-- Tailwind CSS CDN -->
-    <script src="https://cdn.tailwindcss.com"></script>
-    <!-- Chart.js CDN untuk Grafik Analitik -->
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <!-- Google Fonts -->
-    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <!-- Custom CSS -->
-    <link rel="stylesheet" href="style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Rumah Makan Bu Sari — Masakan Rumahan & Diskon Penyelamatan</title>
+  <meta name="description" content="Rumah Makan Bu Sari. Masakan rumahan segar setiap hari. Menjelang tutup, menu dengan stok berlebih otomatis didiskon lewat sistem fuzzy logic agar tidak terbuang." />
+
+  <!-- Tailwind CSS (dimuat lokal agar demo tetap jalan tanpa internet) -->
+  <script src="vendor/tailwind-3.4.16.js"></script>
+  <script>if (typeof tailwind === 'undefined') document.write('<script src="https://cdn.tailwindcss.com"><\/script>');</script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#fdf8f1', 100: '#f9edd9', 200: '#f2d9b3', 300: '#e9bd80',
+              400: '#de9a4b', 500: '#d17c28', 600: '#b45f1c', 700: '#924a18',
+              800: '#783d1a', 900: '#623418', 950: '#371a0a'
+            },
+            leaf: { 500: '#16a34a', 600: '#15803d', 700: '#166534' }
+          },
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+            display: ['Fraunces', 'Georgia', 'serif']
+          }
+        }
+      }
+    };
+  </script>
+  <!-- Chart.js (lokal, fallback CDN) -->
+  <script src="vendor/chart.umd.min.js"></script>
+  <script>if (typeof Chart === 'undefined') document.write('<script src="https://cdn.jsdelivr.net/npm/chart.js"><\/script>');</script>
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
 </head>
-<body class="bg-slate-50 text-slate-800">
 
-    <!-- Navbar -->
-    <nav class="bg-emerald-950 text-white shadow-md sticky top-0 z-50">
-        <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-wrap justify-between items-center gap-4">
-            <div class="flex items-center gap-2.5">
-                <div class="bg-amber-400 text-emerald-950 font-extrabold px-2.5 py-1 rounded-lg text-lg tracking-tight">FS</div>
-                <div>
-                    <h1 class="font-bold text-lg leading-tight">FoodSave</h1>
-                    <p class="text-xs text-emerald-300">Zero Waste Canteen System</p>
-                </div>
-            </div>
-            
-            <!-- Role Switcher Tabs -->
-            <div class="flex bg-emerald-900/80 p-1 rounded-xl border border-emerald-800">
-                <button onclick="switchTab('mahasiswa')" id="btn-mahasiswa" class="tab-btn active-tab">
-                    Tampilan Mahasiswa
-                </button>
-                <button onclick="switchTab('penjual')" id="btn-penjual" class="tab-btn inactive-tab">
-                    Panel Penjual & Analitik Fuzzy
-                </button>
-            </div>
-        </div>
-    </nav>
+<body class="bg-[#fdfaf5] text-stone-800 antialiased">
 
-    <!-- Status Bar Kondisi Kantin -->
-    <div class="bg-white border-b border-slate-200">
-        <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center text-sm gap-2">
-            <div class="flex items-center gap-2">
-                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                <span class="font-medium text-slate-600">Status Sistem:</span>
-                <span id="global-stage" class="font-bold text-emerald-800">Tahap 1 - Penjualan Normal</span>
-            </div>
-            <div class="flex items-center gap-5">
-                <span class="text-slate-600">Sisa Waktu Tutup: <strong id="display-time" class="text-slate-900">120 Menit</strong></span>
-                <span class="text-slate-600">Permintaan: <strong id="display-demand" class="text-slate-900">Tinggi</strong></span>
-            </div>
+  <!-- ============ INFO STRIP ============ -->
+  <div class="bg-brand-950 text-brand-100 text-[11px] sm:text-xs">
+    <div class="max-w-7xl mx-auto px-4 h-9 flex items-center justify-between gap-4">
+      <div class="flex items-center gap-4 min-w-0">
+        <span class="flex items-center gap-1.5 truncate">
+          <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21s7-5.686 7-11a7 7 0 10-14 0c0 5.314 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+          Jl. Melati No. 21, Yogyakarta
+        </span>
+        <span class="hidden sm:flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path stroke-linecap="round" d="M12 7v5l3 2"/></svg>
+          Buka setiap hari <strong id="topbar-hours" class="font-bold">08.00 – 21.00</strong> WIB
+        </span>
+      </div>
+      <div class="flex items-center gap-4 shrink-0">
+        <span class="hidden md:inline">0812-3456-7890</span>
+        <span id="topbar-status" class="flex items-center gap-1.5 font-bold text-emerald-300">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Buka
+        </span>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ HEADER ============ -->
+  <header class="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-brand-100">
+    <div class="max-w-7xl mx-auto px-4">
+      <div class="flex items-center justify-between h-16 gap-3">
+        <button onclick="showStore()" class="flex items-center gap-3 text-left group">
+          <span class="w-11 h-11 rounded-2xl bg-gradient-to-br from-brand-500 to-brand-800 grid place-items-center text-white font-display text-xl shadow-sm group-hover:scale-105 transition">S</span>
+          <span class="leading-none">
+            <span class="block font-display text-lg text-brand-950">Rumah Makan <span class="text-brand-600">Bu Sari</span></span>
+            <span class="block text-[11px] text-stone-500 mt-1.5">Masakan rumahan sejak 1998</span>
+          </span>
+        </button>
+
+        <nav class="hidden lg:flex items-center gap-1">
+          <button onclick="gotoSection('menu')" class="nav-link">Menu Hari Ini</button>
+          <button onclick="showAdmin()" class="nav-link">Panel Penjual</button>
+        </nav>
+
+        <div class="flex items-center gap-2">
+          <button onclick="openCart()" class="relative flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold pl-4 pr-3 py-2.5 rounded-xl transition shadow-sm">
+            <svg class="w-4.5 h-4.5" style="width:18px;height:18px" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 4h2l2.4 11.2a2 2 0 002 1.6h7.9a2 2 0 002-1.6L21 8H6"/><circle cx="10" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/></svg>
+            <span class="hidden sm:inline">Keranjang</span>
+            <span id="cart-count" class="min-w-[22px] h-[22px] px-1.5 grid place-items-center rounded-lg bg-brand-950 text-[11px] font-extrabold">0</span>
+          </button>
         </div>
+      </div>
+
+      <!-- Navigasi ringkas (mobile & tablet) -->
+      <div class="lg:hidden flex items-center gap-1.5 pb-2.5 -mt-1 overflow-x-auto">
+        <button onclick="gotoSection('menu')" class="nav-link shrink-0">Menu Hari Ini</button>
+        <button onclick="showAdmin()" class="nav-link shrink-0">Panel Penjual</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ============ PANEL KONTROL WAKTU (DEMO) ============ -->
+  <div class="demo-bar z-30 bg-brand-900 text-white shadow-lg shadow-brand-950/20">
+    <div class="max-w-7xl mx-auto px-4 py-3">
+      <div class="flex flex-wrap items-center gap-x-5 gap-y-3">
+
+        <div class="flex items-center gap-2.5">
+          <span class="text-[10px] uppercase tracking-[0.15em] text-brand-300 font-bold leading-tight">Jam<br />demo</span>
+          <span id="demo-clock" class="font-display text-2xl tabular-nums leading-none">17:00</span>
+          <span class="text-[10px] text-brand-300 font-semibold">WIB</span>
+        </div>
+
+        <div class="h-8 w-px bg-white/15 hidden md:block"></div>
+
+        <div class="text-[11px] leading-tight hidden sm:block">
+          <p class="text-brand-300">Tutup</p>
+          <p class="font-bold text-sm" id="demo-close">21:00</p>
+        </div>
+
+        <div class="text-[11px] leading-tight">
+          <p class="text-brand-300">Sisa waktu</p>
+          <p class="font-bold text-sm" id="demo-left">240 menit</p>
+        </div>
+
+        <div class="flex-1 min-w-[200px] flex items-center gap-3">
+          <input type="range" id="demo-slider" min="360" max="1380" step="5" value="1020"
+                 oninput="onDemoSlider(this.value)" class="w-full accent-amber-400 cursor-pointer" aria-label="Atur jam demo" />
+        </div>
+
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button onclick="jumpToCloseOffset(180)" class="chip-time">3 jam sblm</button>
+          <button onclick="jumpToCloseOffset(60)" class="chip-time">1 jam</button>
+          <button onclick="jumpToCloseOffset(30)" class="chip-time">30 mnt</button>
+          <button onclick="jumpToCloseOffset(10)" class="chip-time">10 mnt</button>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <span class="text-[10px] text-brand-300 font-semibold">Permintaan</span>
+          <select id="demand-select" onchange="onDemandChange(this.value)"
+                  class="bg-white/10 border border-white/15 text-white text-[11px] font-bold rounded-lg px-2 py-1.5 focus:outline-none focus:border-amber-400 cursor-pointer">
+            <option value="rendah">Rendah</option>
+            <option value="sedang" selected>Sedang</option>
+            <option value="tinggi">Tinggi</option>
+          </select>
+        </div>
+
+        <div class="flex items-center gap-1 bg-white/10 rounded-xl p-1">
+          <button id="mode-demo" onclick="setMode('demo')" class="mode-btn">Demo</button>
+          <button id="mode-real" onclick="setMode('real')" class="mode-btn">Waktu nyata</button>
+        </div>
+      </div>
+
+      <p class="mt-2 text-[10px] text-brand-300/80 hidden sm:block">
+        Panel ini hanya untuk keperluan demo. Geser jam untuk melihat kapan diskon mulai aktif — harga di toko ikut berubah otomatis.
+      </p>
+    </div>
+  </div>
+
+  <main class="max-w-7xl mx-auto px-4 py-8">
+
+    <!-- ============ TOKO ============ -->
+    <section id="view-store" class="space-y-10">
+
+      <!-- HERO -->
+      <div class="relative overflow-hidden rounded-3xl bg-brand-950 text-white">
+        <img src="https://images.unsplash.com/photo-1555939594-58d7cb561ad1?auto=format&fit=crop&w=1600&q=80"
+             alt="Aneka masakan rumahan" class="absolute inset-0 w-full h-full object-cover opacity-45"
+             onerror="this.style.display='none'" />
+        <div class="absolute inset-0 bg-gradient-to-r from-brand-950 via-brand-950/85 to-brand-900/40"></div>
+
+        <div class="relative px-6 sm:px-10 py-10 sm:py-14 grid lg:grid-cols-[1.5fr_1fr] gap-8 items-center">
+          <div>
+            <span class="inline-flex items-center gap-2 bg-amber-400 text-brand-950 text-[11px] font-extrabold px-3 py-1.5 rounded-full">
+              <span class="w-1.5 h-1.5 rounded-full bg-brand-950 animate-pulse"></span>
+              DISKON PENYELAMATAN MAKANAN HINGGA 40%
+            </span>
+            <h1 class="font-display text-4xl sm:text-5xl leading-[1.05] mt-4">
+              Masakan rumahan hangat,<br />
+              <span class="text-amber-300">tanpa ada yang terbuang.</span>
+            </h1>
+            <p class="text-sm sm:text-base text-brand-100/90 mt-4 max-w-xl leading-relaxed">
+              Semua menu dimasak segar setiap pagi. Menjelang jam tutup, menu yang stoknya masih banyak
+              otomatis kami diskon — makin dekat jam tutup, makin besar potongannya.
+              Kamu hemat, makanan tetap selamat.
+            </p>
+            <div class="flex flex-wrap gap-3 mt-6">
+              <a href="#menu" class="bg-amber-400 hover:bg-amber-300 text-brand-950 font-extrabold text-sm px-5 py-3 rounded-xl transition shadow-sm">
+                Lihat Menu Hari Ini
+              </a>
+              <button onclick="openCart()" class="bg-white/10 hover:bg-white/20 border border-white/25 text-white font-bold text-sm px-5 py-3 rounded-xl transition">
+                Keranjang Saya (<span id="hero-cart">0</span>)
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-white/10 backdrop-blur-md border border-white/20 rounded-2xl p-5 space-y-4">
+            <div class="flex items-center justify-between">
+              <div>
+                <p class="text-[11px] text-brand-200 font-semibold uppercase tracking-wider">Status dapur</p>
+                <p id="hero-status" class="font-display text-xl mt-1">Buka</p>
+              </div>
+              <span id="hero-status-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            </div>
+            <div class="h-px bg-white/15"></div>
+            <div class="grid grid-cols-2 gap-4">
+              <div>
+                <p class="text-[11px] text-brand-200">Jam operasional</p>
+                <p class="font-bold text-sm mt-0.5" id="hero-hours">08.00 – 21.00</p>
+              </div>
+              <div>
+                <p class="text-[11px] text-brand-200">Menuju tutup</p>
+                <p class="font-bold text-sm mt-0.5" id="hero-countdown">240 menit</p>
+              </div>
+            </div>
+            <div class="rounded-xl bg-brand-950/50 border border-white/10 p-3">
+              <p class="text-[11px] text-brand-200">Menu sedang diskon</p>
+              <p class="font-display text-2xl text-amber-300 mt-0.5"><span id="hero-promo-count">0</span> menu</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- MENU -->
+      <section id="menu" class="scroll-mt-40">
+        <div class="flex flex-wrap items-end justify-between gap-3 mb-5">
+          <div>
+            <p class="text-[11px] font-extrabold uppercase tracking-[0.18em] text-brand-600">Daftar menu</p>
+            <h2 class="font-display text-3xl text-brand-950 mt-1">Hari ini di dapur Bu Sari</h2>
+            <p class="text-sm text-stone-500 mt-1"><span id="menu-count">30</span> menu tersedia · dimasak segar pagi ini</p>
+          </div>
+          <div class="relative w-full sm:w-72">
+            <svg class="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path stroke-linecap="round" d="M20 20l-3.5-3.5"/></svg>
+            <input type="text" id="search-menu" oninput="updateSimulation()" placeholder="Cari menu, misal: ayam…"
+                   class="w-full border border-stone-200 bg-white rounded-xl pl-10 pr-3 py-2.5 text-sm focus:outline-none focus:border-brand-400 focus:ring-2 focus:ring-brand-100" />
+          </div>
+        </div>
+
+        <div id="category-filters" class="flex flex-wrap gap-2 mb-5"></div>
+
+        <div id="menu-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5"></div>
+
+        <div id="menu-empty" class="hidden text-center py-16">
+          <p class="font-display text-xl text-stone-700">Menu tidak ditemukan</p>
+          <p class="text-sm text-stone-500 mt-1">Coba kata kunci atau kategori lain.</p>
+        </div>
+      </section>
+
+
+    </section>
+
+    <!-- ============ PANEL PENJUAL ============ -->
+    <section id="view-admin" class="hidden">
+      <div class="flex flex-wrap items-end justify-between gap-4 mb-6">
+        <div>
+          <p class="text-[11px] font-extrabold uppercase tracking-[0.18em] text-brand-600">Back office</p>
+          <h1 class="font-display text-3xl text-brand-950 mt-1">Panel Penjual &amp; Analitik Fuzzy</h1>
+          <p class="text-sm text-stone-500 mt-1">Pantau stok, derajat keanggotaan, dan hasil defuzzifikasi setiap menu.</p>
+        </div>
+        <button onclick="gotoSection('menu')" class="border border-stone-200 bg-white hover:bg-stone-50 text-stone-700 text-sm font-bold px-4 py-2.5 rounded-xl transition">
+          ← Menu Hari Ini
+        </button>
+      </div>
+
+      <!-- KPI -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+        <div class="bg-white rounded-2xl border border-stone-200 p-4">
+          <p class="text-[11px] font-semibold text-stone-500 uppercase tracking-wider">Total porsi tersisa</p>
+          <p class="font-display text-3xl text-brand-950 mt-1" id="kpi-stock">0</p>
+          <p class="text-[11px] text-stone-400 mt-0.5">dari <span id="kpi-stock-max">0</span> porsi pagi ini</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-stone-200 p-4">
+          <p class="text-[11px] font-semibold text-stone-500 uppercase tracking-wider">Menu didiskon</p>
+          <p class="font-display text-3xl text-brand-600 mt-1" id="kpi-discount">0</p>
+          <p class="text-[11px] text-stone-400 mt-0.5">dari <span id="kpi-menu-total">30</span> menu</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-stone-200 p-4">
+          <p class="text-[11px] font-semibold text-stone-500 uppercase tracking-wider">Rata-rata diskon</p>
+          <p class="font-display text-3xl text-amber-600 mt-1"><span id="kpi-avg">0</span>%</p>
+          <p class="text-[11px] text-stone-400 mt-0.5">maksimal 40%</p>
+        </div>
+        <div class="bg-white rounded-2xl border border-stone-200 p-4">
+          <p class="text-[11px] font-semibold text-stone-500 uppercase tracking-wider">Potensi hemat pembeli</p>
+          <p class="font-display text-2xl text-leaf-600 mt-1.5" id="kpi-save">Rp 0</p>
+          <p class="text-[11px] text-stone-400 mt-0.5">jika semua stok terjual</p>
+        </div>
+      </div>
+
+      <div class="grid lg:grid-cols-3 gap-6">
+        <!-- TABEL -->
+        <div class="lg:col-span-2 bg-white rounded-3xl border border-stone-200 overflow-hidden">
+          <div class="p-5 flex flex-wrap justify-between items-center gap-3 border-b border-stone-100">
+            <div>
+              <h2 class="font-bold text-stone-900">Monitoring stok, penjualan &amp; inferensi per menu</h2>
+              <p class="text-xs text-stone-500 mt-0.5">Ubah angka <strong>terjual</strong> untuk menguji: menu yang laris otomatis keluar dari daftar diskon. Klik baris untuk detail fuzzy.</p>
+            </div>
+            <select id="seller-cat-filter" onchange="updateSimulation()"
+                    class="border border-stone-200 rounded-xl px-3 py-2 text-xs bg-stone-50 font-semibold">
+              <option value="Semua">Semua kategori</option>
+              <option value="Makanan Berat">Makanan Berat</option>
+              <option value="Makanan Ringan">Makanan Ringan</option>
+              <option value="Kue">Kue</option>
+              <option value="Pastry">Pastry</option>
+              <option value="Minuman">Minuman</option>
+            </select>
+          </div>
+          <div class="overflow-x-auto max-h-[560px] overflow-y-auto">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead class="sticky top-0 bg-stone-50 z-10">
+                <tr class="text-[10px] uppercase tracking-wider text-stone-500">
+                  <th class="py-2.5 px-2.5 font-bold">Menu</th>
+                  <th class="py-2.5 px-2 font-bold">Terjual</th>
+                  <th class="py-2.5 px-2 font-bold">Stok</th>
+                  <th class="py-2.5 px-2 font-bold">&mu; Stok</th>
+                  <th class="py-2.5 px-2 font-bold">&mu; Waktu</th>
+                  <th class="py-2.5 px-2 font-bold">&mu; Jual</th>
+                  <th class="py-2.5 px-2 font-bold">Diskon</th>
+                  <th class="py-2.5 px-2 font-bold">Harga</th>
+                </tr>
+              </thead>
+              <tbody id="seller-table-body" class="divide-y divide-stone-100"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- SIDEBAR FUZZY -->
+        <div class="space-y-6">
+          <div class="bg-white rounded-3xl border border-stone-200 p-5">
+            <h2 class="font-bold text-stone-900">Derajat keanggotaan waktu</h2>
+            <p class="text-xs text-stone-500 mt-0.5 mb-4">Dihitung dari sisa menit menuju tutup.</p>
+
+            <div class="space-y-3">
+              <div>
+                <div class="flex justify-between text-xs font-semibold mb-1"><span class="text-stone-600">Lama (&ge; 2,5 jam)</span><span id="mu-lama-val" class="text-stone-900">0.00</span></div>
+                <div class="mu-track"><div id="mu-lama" class="mu-fill bg-stone-400"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between text-xs font-semibold mb-1"><span class="text-stone-600">Sedang (± 1–2 jam)</span><span id="mu-sedang-val" class="text-stone-900">0.00</span></div>
+                <div class="mu-track"><div id="mu-sedang" class="mu-fill bg-amber-400"></div></div>
+              </div>
+              <div>
+                <div class="flex justify-between text-xs font-semibold mb-1"><span class="text-stone-600">Mepet (&le; 40 menit)</span><span id="mu-mepet-val" class="text-stone-900">0.00</span></div>
+                <div class="mu-track"><div id="mu-mepet" class="mu-fill bg-rose-500"></div></div>
+              </div>
+            </div>
+
+            <div class="mt-5 pt-4 border-t border-stone-100 text-xs text-stone-600 space-y-1.5">
+              <p class="flex justify-between"><span>Sisa waktu</span><strong id="admin-left" class="text-stone-900">240 menit</strong></p>
+              <p class="flex justify-between"><span>Tingkat permintaan</span><strong id="admin-demand" class="text-stone-900">Sedang</strong></p>
+              <p class="flex justify-between"><span>Status toko</span><strong id="admin-status" class="text-leaf-600">Buka</strong></p>
+            </div>
+
+            <div class="mt-4 pt-4 border-t border-stone-100">
+              <label for="close-time-input" class="text-[11px] font-bold text-stone-500 uppercase tracking-wider">Jam tutup rumah makan</label>
+              <div class="flex items-center gap-2 mt-1.5">
+                <input type="time" id="close-time-input" value="21:00" onchange="onCloseTimeChange(this.value)"
+                       class="flex-1 border border-stone-200 rounded-xl px-3 py-2 text-sm font-semibold bg-stone-50 focus:outline-none focus:border-brand-400" />
+                <button onclick="resetDemo()" class="text-[11px] font-bold text-stone-500 hover:text-brand-700 px-2">Reset</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-3xl border border-stone-200 p-5">
+            <h2 class="font-bold text-stone-900">Simulasi penjualan hari ini</h2>
+            <p class="text-xs text-stone-500 mt-0.5 mb-3">Menu yang laris otomatis keluar dari daftar diskon.</p>
+
+            <label for="sale-menu-select" class="text-[11px] font-bold text-stone-500 uppercase tracking-wider">Pilih menu</label>
+            <select id="sale-menu-select" onchange="onSaleMenuChange(this.value)"
+                    class="w-full mt-1.5 border border-stone-200 rounded-xl px-3 py-2 text-xs bg-stone-50 font-semibold focus:outline-none focus:border-brand-400"></select>
+
+            <div class="mt-3.5">
+              <div class="flex justify-between text-[11px] font-semibold mb-1">
+                <span class="text-stone-600">Terjual hari ini</span>
+                <span id="sale-sold-val" class="text-stone-900">0 porsi</span>
+              </div>
+              <input type="range" id="sale-slider" min="0" max="100" step="1" value="0"
+                     oninput="onSaleSlider(this.value)" class="w-full accent-brand-600 cursor-pointer" aria-label="Jumlah terjual hari ini" />
+              <div class="flex justify-between text-[10px] text-stone-400 mt-1">
+                <span>Sepi</span><span>Sedang</span><span>Laris</span>
+              </div>
+            </div>
+
+            <div class="mt-3 grid grid-cols-3 gap-1.5 text-center">
+              <div class="rounded-lg bg-stone-50 py-1.5"><p class="text-[10px] text-stone-500">Sepi</p><p id="sale-mu-sepi" class="text-xs font-bold text-stone-900 tabular-nums">0.00</p></div>
+              <div class="rounded-lg bg-stone-50 py-1.5"><p class="text-[10px] text-stone-500">Sedang</p><p id="sale-mu-sedang" class="text-xs font-bold text-stone-900 tabular-nums">0.00</p></div>
+              <div class="rounded-lg bg-stone-50 py-1.5"><p class="text-[10px] text-stone-500">Laris</p><p id="sale-mu-laris" class="text-xs font-bold text-stone-900 tabular-nums">0.00</p></div>
+            </div>
+
+            <p id="sale-result" class="mt-3 text-[11px] font-semibold text-stone-600 leading-relaxed">—</p>
+
+            <div class="mt-3 flex gap-1.5">
+              <button onclick="presetSale('sepi')" class="flex-1 text-[10px] font-bold text-stone-600 hover:text-brand-700 border border-stone-200 hover:border-brand-300 rounded-lg py-1.5 transition">Set sepi</button>
+              <button onclick="presetSale('sedang')" class="flex-1 text-[10px] font-bold text-stone-600 hover:text-brand-700 border border-stone-200 hover:border-brand-300 rounded-lg py-1.5 transition">Set sedang</button>
+              <button onclick="presetSale('laris')" class="flex-1 text-[10px] font-bold text-stone-600 hover:text-brand-700 border border-stone-200 hover:border-brand-300 rounded-lg py-1.5 transition">Set laris</button>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-3xl border border-stone-200 p-5">
+            <h2 class="font-bold text-stone-900">Basis aturan (Sugeno)</h2>
+            <p class="text-xs text-stone-500 mt-0.5 mb-3">Output konstan (z) per kombinasi stok &amp; waktu.</p>
+            <div class="overflow-hidden rounded-xl border border-stone-200">
+              <table class="w-full text-[11px] text-center">
+                <thead class="bg-stone-50 text-stone-500">
+                  <tr><th class="py-2 px-2 text-left font-bold">Stok \\ Waktu</th><th class="py-2 px-2 font-bold">Lama</th><th class="py-2 px-2 font-bold">Sedang</th><th class="py-2 px-2 font-bold">Mepet</th></tr>
+                </thead>
+                <tbody class="divide-y divide-stone-100">
+                  <tr><td class="py-1.5 px-2 text-left font-semibold text-stone-700">Banyak</td><td class="py-1.5">0%</td><td class="py-1.5">18%</td><td class="py-1.5 font-bold text-rose-600">40%</td></tr>
+                  <tr><td class="py-1.5 px-2 text-left font-semibold text-stone-700">Sedang</td><td class="py-1.5">0%</td><td class="py-1.5">10%</td><td class="py-1.5 font-bold text-amber-600">28%</td></tr>
+                  <tr><td class="py-1.5 px-2 text-left font-semibold text-stone-700">Sedikit</td><td class="py-1.5">0%</td><td class="py-1.5">0%</td><td class="py-1.5">0%</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <p class="text-[11px] text-stone-500 mt-3 leading-relaxed">
+              Nilai z dikalikan dua faktor:
+            </p>
+            <ul class="text-[11px] text-stone-500 mt-1 space-y-0.5 leading-relaxed">
+              <li>• Permintaan (keramaian): <strong>Rendah ×1.0</strong>, <strong>Sedang ×0.7</strong>, <strong>Tinggi ×0.4</strong></li>
+              <li>• Penjualan menu: <strong>Sepi ×1.0</strong>, <strong>Sedang ×0.55</strong>, <strong>Laris ×0</strong></li>
+            </ul>
+            <p class="text-[11px] text-stone-500 mt-2 leading-relaxed">
+              Karena faktor <em>laris</em> bernilai 0, menu yang sudah banyak terjual tidak akan mendapat diskon.
+              Defuzzifikasi memakai weighted average dari &alpha; = min(&mu;).
+            </p>
+            <button onclick="resetDemo()" class="mt-4 w-full text-xs font-bold text-stone-600 hover:text-brand-700 border border-stone-200 hover:border-brand-300 rounded-xl py-2 transition">
+              Reset data demo
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ANALITIK -->
+      <div class="bg-white rounded-3xl border border-stone-200 p-5 sm:p-6 mt-6">
+        <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
+          <div>
+            <h2 class="font-bold text-stone-900">Dampak strategi penyelamatan (mingguan)</h2>
+            <p class="text-xs text-stone-500 mt-0.5">Grafik bertambah otomatis setiap ada pesanan dari halaman toko.</p>
+          </div>
+          <div class="flex flex-wrap gap-2 text-[11px] font-bold">
+            <span id="stat-normal" class="px-3 py-1.5 rounded-full bg-emerald-50 text-emerald-700">Normal: 0 porsi</span>
+            <span id="stat-discount" class="px-3 py-1.5 rounded-full bg-amber-50 text-amber-700">Terselamatkan: 0 porsi</span>
+            <span id="stat-waste" class="px-3 py-1.5 rounded-full bg-rose-50 text-rose-700">Terbuang: 0 porsi</span>
+          </div>
+        </div>
+        <div class="h-72 w-full">
+          <canvas id="wasteChart"></canvas>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============ FOOTER ============ -->
+  <footer class="bg-brand-950 text-brand-200 mt-10">
+    <div class="max-w-7xl mx-auto px-4 py-10 grid sm:grid-cols-2 lg:grid-cols-4 gap-8 text-sm">
+      <div class="lg:col-span-2">
+        <div class="flex items-center gap-3">
+          <span class="w-10 h-10 rounded-xl bg-amber-400 text-brand-950 grid place-items-center font-display text-lg">S</span>
+          <p class="font-display text-lg text-white">Rumah Makan Bu Sari</p>
+        </div>
+        <p class="mt-3 max-w-md leading-relaxed text-brand-300">
+          Masakan rumahan dengan bahan segar dari pasar setiap pagi. Kami percaya makanan layak
+          diselamatkan, bukan dibuang.
+        </p>
+      </div>
+      <div>
+        <p class="font-bold text-white mb-2">Kunjungi</p>
+        <p class="text-brand-300 leading-relaxed">Jl. Melati No. 21<br />Yogyakarta 55281</p>
+        <p class="text-brand-300 mt-2">0812-3456-7890</p>
+      </div>
+      <div>
+        <p class="font-bold text-white mb-2">Jam buka</p>
+        <p class="text-brand-300 leading-relaxed">Senin – Minggu<br /><span id="footer-hours">08.00 – 21.00 WIB</span></p>
+        <button onclick="showAdmin()" class="mt-3 text-amber-300 font-semibold hover:text-amber-200">Panel penjual →</button>
+      </div>
+    </div>
+    <div class="border-t border-white/10">
+      <div class="max-w-7xl mx-auto px-4 py-4 text-[11px] text-brand-400 flex flex-wrap justify-between gap-2">
+        <p>© 2026 Rumah Makan Bu Sari. Sistem diskon berbasis fuzzy logic.</p>
+        <p>Dibuat untuk mengurangi food waste.</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ============ CART DRAWER ============ -->
+  <div id="cart-overlay" onclick="closeCart()" class="fixed inset-0 bg-stone-950/50 backdrop-blur-sm z-50 hidden opacity-0 transition-opacity"></div>
+  <aside id="cart-drawer" class="fixed top-0 right-0 h-full w-full sm:w-[420px] bg-white z-50 shadow-2xl translate-x-full transition-transform duration-300 flex flex-col">
+    <div class="px-5 py-4 border-b border-stone-100 flex items-center justify-between">
+      <div>
+        <h2 class="font-display text-xl text-brand-950">Keranjang</h2>
+        <p class="text-xs text-stone-500">Harga mengikuti diskon yang sedang aktif</p>
+      </div>
+      <button onclick="closeCart()" class="w-9 h-9 rounded-xl hover:bg-stone-100 grid place-items-center text-stone-500">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
+      </button>
     </div>
 
-    <!-- MAIN CONTENT -->
-    <main class="max-w-7xl mx-auto px-4 py-6">
+    <div id="cart-items" class="flex-1 overflow-y-auto px-5 py-4 space-y-3"></div>
 
-        <!-- VIEW 1: HALAMAN MAHASISWA -->
-        <section id="view-mahasiswa" class="space-y-6">
-            <!-- Banner Edukasi Strategi -->
-            <div class="bg-gradient-to-r from-emerald-900 to-teal-900 rounded-2xl p-6 text-white shadow-sm flex flex-col md:flex-row justify-between items-center gap-4">
-                <div class="space-y-1.5 max-w-2xl">
-                    <span class="text-xs uppercase tracking-wider bg-emerald-800 border border-emerald-700 px-2.5 py-1 rounded-full font-semibold text-emerald-100">Kantin Kampus (30 Menu Tersedia)</span>
-                    <h2 class="text-2xl font-bold pt-1">Amankan Menu Favoritmu Sebelum Kehabisan!</h2>
-                    <p class="text-sm text-emerald-100/90 leading-relaxed">Stok terbatas setiap harinya. Diskon penyelamatan makanan hanya aktif otomatis jika sistem mendeteksi risiko stok berlebih menjelang kantin tutup.</p>
-                </div>
-                <div class="bg-white/10 backdrop-blur-sm border border-white/20 rounded-xl p-4 text-center min-w-[190px]">
-                    <p class="text-xs text-emerald-200">Keranjang Kamu</p>
-                    <p class="text-2xl font-bold mt-0.5"><span id="cart-count">0</span> Item</p>
-                    <button onclick="checkout()" class="mt-2.5 w-full bg-amber-400 hover:bg-amber-300 text-emerald-950 font-bold py-2 px-3 rounded-lg text-xs transition shadow-sm">
-                        Pesan Sekarang
-                    </button>
-                </div>
-            </div>
+    <div id="cart-empty" class="flex-1 grid place-items-center px-6 text-center">
+      <div>
+        <div class="w-16 h-16 rounded-2xl bg-brand-50 grid place-items-center mx-auto text-brand-400">
+          <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.6" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 4h2l2.4 11.2a2 2 0 002 1.6h7.9a2 2 0 002-1.6L21 8H6"/><circle cx="10" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/></svg>
+        </div>
+        <p class="font-bold text-stone-800 mt-3">Keranjang masih kosong</p>
+        <p class="text-xs text-stone-500 mt-1">Yuk pilih menu favoritmu dulu.</p>
+        <button onclick="closeCart()" class="mt-4 text-sm font-bold text-brand-700 hover:text-brand-800">Lihat menu →</button>
+      </div>
+    </div>
 
-            <!-- Filter Kategori & Pencarian -->
-            <div class="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
-                <div id="category-filters" class="flex flex-wrap gap-2">
-                    <button onclick="setCategory('Semua')" data-cat="Semua" class="cat-btn px-3.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-800 text-white transition">Semua (30)</button>
-                    <button onclick="setCategory('Makanan Berat')" data-cat="Makanan Berat" class="cat-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Makanan Berat</button>
-                    <button onclick="setCategory('Makanan Ringan')" data-cat="Makanan Ringan" class="cat-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Makanan Ringan</button>
-                    <button onclick="setCategory('Kue')" data-cat="Kue" class="cat-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Kue</button>
-                    <button onclick="setCategory('Pastry')" data-cat="Pastry" class="cat-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Pastry</button>
-                    <button onclick="setCategory('Minuman')" data-cat="Minuman" class="cat-btn px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Minuman</button>
-                </div>
-                <input type="text" id="search-menu" oninput="updateSimulation()" placeholder="Cari nama menu..." class="w-full md:w-60 border border-slate-300 rounded-xl px-3.5 py-1.5 text-xs focus:outline-none focus:border-emerald-600">
-            </div>
+    <div class="border-t border-stone-100 p-5 space-y-3 bg-stone-50/60">
+      <div class="flex justify-between text-sm text-stone-600"><span>Subtotal</span><span id="cart-subtotal" class="font-semibold text-stone-900">Rp 0</span></div>
+      <div class="flex justify-between text-sm text-stone-600"><span>Potongan diskon</span><span id="cart-discount" class="font-semibold text-leaf-600">− Rp 0</span></div>
+      <div class="flex justify-between items-end pt-3 border-t border-stone-200">
+        <span class="text-sm font-bold text-stone-900">Total bayar</span>
+        <span id="cart-total" class="font-display text-2xl text-brand-950">Rp 0</span>
+      </div>
+      <p id="cart-savings" class="text-[11px] text-leaf-600 font-semibold hidden"></p>
+      <button onclick="checkout()" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-extrabold py-3.5 rounded-xl transition shadow-sm">
+        Pesan Sekarang
+      </button>
+      <p class="text-[10px] text-center text-stone-400">Pembayaran di kasir · ambil sendiri di counter</p>
+    </div>
+  </aside>
 
-            <!-- Grid Daftar Menu -->
-            <div id="menu-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-                <!-- Card menu dirender lewat script.js -->
-            </div>
-        </section>
+  <!-- ============ MODAL: DETAIL FUZZY ============ -->
+  <div id="fuzzy-modal" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-stone-950/50 backdrop-blur-sm" onclick="closeFuzzy()"></div>
+    <div class="absolute inset-0 grid place-items-center p-4 overflow-y-auto">
+      <div class="bg-white rounded-3xl w-full max-w-2xl shadow-2xl overflow-hidden my-8">
+        <div class="px-5 py-4 border-b border-stone-100 flex items-start justify-between gap-4">
+          <div>
+            <p class="text-[10px] font-extrabold uppercase tracking-[0.18em] text-brand-600">Detail inferensi fuzzy</p>
+            <h3 id="fuzzy-title" class="font-display text-xl text-brand-950 mt-0.5">—</h3>
+            <p id="fuzzy-sub" class="text-xs text-stone-500 mt-0.5">—</p>
+          </div>
+          <button onclick="closeFuzzy()" class="w-9 h-9 rounded-xl hover:bg-stone-100 grid place-items-center text-stone-500 shrink-0">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M6 6l12 12M18 6L6 18"/></svg>
+          </button>
+        </div>
+        <div id="fuzzy-body" class="p-5 space-y-5 max-h-[70vh] overflow-y-auto"></div>
+      </div>
+    </div>
+  </div>
 
-        <!-- VIEW 2: PANEL PENJUAL, SIMULATOR FUZZY & ANALITIK -->
-        <section id="view-penjual" class="hidden space-y-6">
-            
-            <!-- Bagian Atas: Simulator & Tabel Manajemen Stok -->
-            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                
-                <!-- Kolom Kiri: Kontrol Simulasi Variabel Fuzzy -->
-                <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm space-y-5 h-fit">
-                    <div>
-                        <h2 class="text-lg font-bold text-slate-900">Simulator Kondisi Kantin</h2>
-                        <p class="text-xs text-slate-500 mt-1">Ubah parameter untuk menguji perhitungan derajat keanggotaan (&mu;) dan inferensi Fuzzy Sugeno.</p>
-                    </div>
+  <!-- ============ MODAL: STRUK ============ -->
+  <div id="receipt-modal" class="fixed inset-0 z-50 hidden">
+    <div class="absolute inset-0 bg-stone-950/60 backdrop-blur-sm"></div>
+    <div class="absolute inset-0 grid place-items-center p-4">
+      <div class="bg-white rounded-3xl w-full max-w-sm shadow-2xl overflow-hidden">
+        <div class="bg-brand-950 text-white px-6 py-5 text-center">
+          <div class="w-12 h-12 rounded-2xl bg-amber-400 text-brand-950 grid place-items-center mx-auto font-display text-xl">S</div>
+          <p class="font-display text-lg mt-2">Pesanan diterima!</p>
+          <p class="text-[11px] text-brand-300 mt-0.5">Tunjukkan struk ini di kasir</p>
+        </div>
+        <div class="px-6 py-5">
+          <div id="receipt-body" class="space-y-2 text-sm"></div>
+          <div class="border-t border-dashed border-stone-200 mt-4 pt-3 space-y-1.5">
+            <div class="flex justify-between text-sm"><span class="text-stone-600">Total</span><span id="receipt-total" class="font-bold text-brand-950">Rp 0</span></div>
+            <div class="flex justify-between text-xs"><span class="text-leaf-600">Kamu hemat</span><span id="receipt-save" class="font-bold text-leaf-600">Rp 0</span></div>
+          </div>
+          <p class="text-[11px] text-stone-400 mt-3 text-center" id="receipt-note"></p>
+          <button onclick="closeReceipt()" class="mt-4 w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-3 rounded-xl transition">Selesai</button>
+        </div>
+      </div>
+    </div>
+  </div>
 
-                    <!-- Variabel 1: Sisa Waktu -->
-                    <div>
-                        <div class="flex justify-between text-sm font-medium mb-1">
-                            <label for="input-time">Sisa Waktu Menuju Tutup</label>
-                            <span id="val-time" class="font-bold text-emerald-700">120 menit</span>
-                        </div>
-                        <input type="range" id="input-time" min="10" max="180" step="10" value="120" oninput="updateSimulation()" class="w-full accent-emerald-700 cursor-pointer">
-                        <div class="flex justify-between text-[11px] text-slate-400 mt-1">
-                            <span>10 mnt (Mepet)</span>
-                            <span>180 mnt (Lama)</span>
-                        </div>
-                    </div>
+  <!-- ============ TOAST ============ -->
+  <div id="toast-wrap" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] space-y-2 w-[calc(100%-2rem)] max-w-sm"></div>
 
-                    <!-- Variabel 2: Tingkat Permintaan -->
-                    <div>
-                        <label for="input-demand" class="block text-sm font-medium mb-1.5">Tingkat Permintaan Mahasiswa</label>
-                        <select id="input-demand" onchange="updateSimulation()" class="w-full border border-slate-300 rounded-xl px-3 py-2 text-sm bg-slate-50 focus:outline-none focus:border-emerald-600">
-                            <option value="tinggi">Tinggi (Ramai Pembeli)</option>
-                            <option value="sedang">Sedang (Normal)</option>
-                            <option value="rendah">Rendah (Sepi Pembeli)</option>
-                        </select>
-                    </div>
-
-                    <div class="p-3.5 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-950 space-y-1.5">
-                        <p class="font-bold">Model Fuzzy Sugeno (Orde-Nol):</p>
-                        <p>• <strong>Fuzzifikasi:</strong> Menghitung derajat keanggotaan stok berlebih (&mu;<sub>stok</sub>), waktu mepet (&mu;<sub>waktu</sub>), dan permintaan (&mu;<sub>permintaan</sub>).</p>
-                        <p>• <strong>Defuzzifikasi:</strong> Weighted Average menghasilkan diskon kontinu <strong>0% – 35%</strong>.</p>
-                    </div>
-                </div>
-
-                <!-- Kolom Kanan: Tabel Manajemen Stok & Output Fuzzy per Menu -->
-                <div class="lg:col-span-2 bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-                    <div class="flex flex-wrap justify-between items-center mb-4 gap-2">
-                        <div>
-                            <h2 class="text-lg font-bold text-slate-900">Monitoring Stok & Inferensi Fuzzy (30 Menu)</h2>
-                            <p class="text-xs text-slate-500">Menampilkan nilai keanggotaan fuzzy dan rekomendasi harga akhir tiap menu.</p>
-                        </div>
-                        <select id="seller-cat-filter" onchange="updateSimulation()" class="border border-slate-300 rounded-xl px-3 py-1.5 text-xs bg-slate-50">
-                            <option value="Semua">Semua Kategori</option>
-                            <option value="Makanan Berat">Makanan Berat</option>
-                            <option value="Makanan Ringan">Makanan Ringan</option>
-                            <option value="Kue">Kue</option>
-                            <option value="Pastry">Pastry</option>
-                            <option value="Minuman">Minuman</option>
-                        </select>
-                    </div>
-
-                    <div class="overflow-x-auto max-h-[460px] overflow-y-auto">
-                        <table class="w-full text-left border-collapse">
-                            <thead class="sticky top-0 bg-white z-10">
-                                <tr class="border-b border-slate-200 text-xs uppercase text-slate-500">
-                                    <th class="py-3 px-2">Nama Menu</th>
-                                    <th class="py-3 px-2">Kategori</th>
-                                    <th class="py-3 px-2">Harga</th>
-                                    <th class="py-3 px-2">Sisa Stok</th>
-                                    <th class="py-3 px-2">Derajat (&mu;)</th>
-                                    <th class="py-3 px-2">Risiko Waste</th>
-                                    <th class="py-3 px-2">Output Diskon</th>
-                                </tr>
-                            </thead>
-                            <tbody id="seller-table-body" class="divide-y divide-slate-100 text-sm">
-                                <!-- Baris tabel dirender lewat script.js -->
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-
-            <!-- Bagian Bawah: Grafik Analitik Penyelamatan Makanan -->
-            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-                <div class="flex flex-wrap justify-between items-center mb-4 gap-2">
-                    <div>
-                        <h2 class="text-lg font-bold text-slate-900">Analitik Dampak Strategi Dua Tahap (Mingguan)</h2>
-                        <p class="text-xs text-slate-500">Grafik otomatis terupdate saat transaksi mahasiswa terjadi (simulasi hari berjalan pada hari Sabtu).</p>
-                    </div>
-                    <div class="flex flex-wrap gap-2 text-xs font-semibold">
-                        <span id="stat-normal" class="px-3 py-1 rounded-full bg-emerald-100 text-emerald-800">Penjualan Normal: 0%</span>
-                        <span id="stat-discount" class="px-3 py-1 rounded-full bg-amber-100 text-amber-800">Terselamatkan Diskon: 0%</span>
-                        <span id="stat-waste" class="px-3 py-1 rounded-full bg-rose-100 text-rose-800">Food Waste: 0%</span>
-                    </div>
-                </div>
-                <div class="h-72 w-full">
-                    <canvas id="wasteChart"></canvas>
-                </div>
-            </div>
-
-        </section>
-
-    </main>
-
-    <!-- Custom JavaScript -->
-    <script src="script.js"></script>
+  <script src="script.js"></script>
 </body>
 </html>
+
