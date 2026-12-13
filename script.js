@@ -647,6 +647,7 @@ function addToCart(id) {
   menu.soldToday += 1;
 
   updateSimulation();
+  persistCart();
   const f = evaluateMenu(menu, Math.max(0, minutesToClose()), STORE.demand);
   toast(f.discount > 0
     ? menu.name + ' masuk keranjang · hemat ' + f.discount + '%'
@@ -670,6 +671,7 @@ function changeQty(id, delta) {
     if (line.qty <= 0) cart = cart.filter((l) => l.id !== id);
   }
   updateSimulation();
+  persistCart();
 }
 
 function removeLine(id) {
@@ -681,6 +683,7 @@ function removeLine(id) {
   }
   cart = cart.filter((l) => l.id !== id);
   updateSimulation();
+  persistCart();
 }
 
 function changeStock(id, delta) {
@@ -701,6 +704,7 @@ function changeSold(id, delta) {
   menu.soldToday = next;
   menu.stock = menu.initialStock - next;
   updateSimulation();
+  persistCart();
 }
 
 /* -------------------------------------------------------------------------
@@ -732,6 +736,7 @@ function presetSale(level) {
   menu.soldToday = Math.round(menu.initialStock * share);
   menu.stock = menu.initialStock - menu.soldToday;
   updateSimulation();
+  persistCart();
 }
 
 function syncSaleSimulator(evaluated) {
@@ -799,6 +804,7 @@ function checkout() {
 
   cart = [];
   closeCart();
+  persistCart();
   updateSimulation();
   updateAnalyticsBadges();
   if (chartInstance) renderChart();
@@ -1065,6 +1071,7 @@ function resetDemo() {
   updateSimulation();
   updateAnalyticsBadges();
   if (chartInstance) renderChart();
+  persistCart();
   toast('Data demo direset ke kondisi awal.', 'info');
 }
 
@@ -1115,13 +1122,149 @@ function renderChart() {
 }
 
 /* -------------------------------------------------------------------------
-   16. INIT
+   16. PERSISTENSI LOCALSTORAGE
+   ------------------------------------------------------------------------- */
+function persistCart() {
+  try {
+    localStorage.setItem('foodsave-cart', JSON.stringify(cart));
+    localStorage.setItem('foodsave-menus', JSON.stringify(menus.map(m => ({
+      id: m.id,
+      name: m.name,
+      soldToday: m.soldToday,
+      stock: m.stock,
+      price: m.price,
+      category: m.category
+    }))));
+    localStorage.setItem('foodsave-store', JSON.stringify(STORE));
+    localStorage.setItem('foodsave-weekly-stats', JSON.stringify(weeklyStats));
+    localStorage.setItem('foodsave-active-category', activeCategory);
+  } catch (e) {
+    console.warn('Gagal menyimpan localStorage', e);
+  }
+}
+
+function loadCart() {
+  try {
+    const cartData = localStorage.getItem('foodsave-cart');
+    const menusData = localStorage.getItem('foodsave-menus');
+    const storeData = localStorage.getItem('foodsave-store');
+    const statsData = localStorage.getItem('foodsave-weekly-stats');
+    const categoryData = localStorage.getItem('foodsave-active-category');
+    
+    if (cartData) cart.splice(0, cart.length, ...JSON.parse(cartData));
+    if (menusData) {
+      const parsed = JSON.parse(menusData);
+      menus.forEach((m, i) => {
+        if (parsed[i]) {
+          m.soldToday = parsed[i].soldToday;
+          m.stock = parsed[i].stock;
+        }
+      });
+    }
+    if (storeData) {
+      const s = JSON.parse(storeData);
+      STORE.mode = s.mode || 'demo';
+      STORE.demoNow = s.demoNow || 17 * 60;
+      STORE.close = s.close || 21 * 60;
+      STORE.open = s.open || 8 * 60;
+      STORE.demand = s.demand || 'sedang';
+    }
+    if (statsData) weeklyStats = JSON.parse(statsData);
+    if (categoryData) activeCategory = categoryData;
+  } catch (e) {
+    console.warn('Gagal memuat localStorage, menggunakan default', e);
+  }
+}
+
+/* -------------------------------------------------------------------------
+   17. EKSPORT / IMPOR data
+   ------------------------------------------------------------------------- */
+function exportData() {
+  const data = {
+    menus: menus.map(m => ({
+      id: m.id, name: m.name, category: m.category,
+      price: m.price, stock: m.stock, soldToday: m.soldToday,
+      isBundle: m.isBundle, image: m.image, desc: m.desc
+    })),
+    cart: cart,
+    store: { ...STORE },
+    weeklyStats: { ...weeklyStats },
+    activeCategory: activeCategory
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'foodsave-backup-' + new Date().toISOString().slice(0,10) + '.json';
+  a.click();
+  URL.revokeObjectURL(url);
+  toast('Data diekspor berhasil.', 'success');
+}
+
+function importData() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.json';
+  input.onchange = e => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = f => {
+      try {
+        const data = JSON.parse(f.target.result);
+        
+        // Validasi struktur data
+        if (!data.menus || !data.store) {
+          toast('File backup tidak valid (missing menus atau store).', 'warn');
+          return;
+        }
+        
+        // Konfirmasi pengirisan data (hapus data saat ini?)
+        if (!confirm('Mengganti data saat ini dengan data yang diekspor? Semua perubahan tidak akan tersimpan.')) {
+          return;
+        }
+        
+        menus = data.menus.map((m, i) => ({
+          ...DEFAULT_MENUS.find(d => d.id === m.id) || { id: m.id, name: m.name },
+          soldToday: m.soldToday ?? 0,
+          initialStock: DEFAULT_SOLD[m.id] ?? m.stock + 0,
+          ...m
+        }));
+        
+        cart = data.cart || [];
+        STORE = { ...data.store };
+        weeklyStats = data.weeklyStats || {
+          labels: ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu', 'Minggu (hari ini)'],
+          normalSales: [42, 45, 38, 44, 50, 35, 0],
+          discountSaved: [10, 8, 14, 9, 11, 12, 0],
+          foodWaste: [2, 1, 3, 2, 1, 2, 0]
+        };
+        activeCategory = data.activeCategory || 'Semua';
+        
+        updateSimulation();
+        updateAnalyticsBadges();
+        renderCategories();
+        renderCart();
+        toast('Data berhasil dimasuki.', 'success');
+      } catch (err) {
+        toast('Gagal memparsing file: ' + err.message, 'warn');
+      }
+    };
+    reader.readAsText(file);
+  };
+  input.click();
+}
+
+/* -------------------------------------------------------------------------
+   18. INIT
    ------------------------------------------------------------------------- */
 function init() {
-  menus = buildMenus();
+  loadCart();
+  menus = buildMenus(); // Rebuild to ensure initialStock is correct after load
   renderCategories();
   syncSliderBounds();
   updateSimulation();
+  persistCart();
   updateAnalyticsBadges();
 
   document.getElementById('demand-select').value = STORE.demand;
