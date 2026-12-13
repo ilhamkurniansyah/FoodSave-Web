@@ -1199,7 +1199,12 @@ function normalizeMenu(m) {
 
 function saveState() {
   try {
-    localStorage.setItem(LS_KEY, JSON.stringify({ menus, orders }));
+    localStorage.setItem(LS_KEY, JSON.stringify({
+      menus, orders, cart,
+      store: STORE,
+      weeklyStats,
+      activeCategory
+    }));
   } catch (err) {
     // Penyimpanan penuh/diblokir: aplikasi tetap jalan di memori.
   }
@@ -1216,6 +1221,10 @@ function loadState() {
       ? saved.orders.filter((o) => o && Array.isArray(o.items))
       : [];
     orderSeq = orders.reduce((a, o) => Math.max(a, Number(o.id) || 0), 0) + 1;
+    if (Array.isArray(saved.cart)) cart = saved.cart;
+    if (saved.store) Object.assign(STORE, saved.store);
+    if (saved.weeklyStats) Object.assign(weeklyStats, saved.weeklyStats);
+    if (saved.activeCategory) activeCategory = saved.activeCategory;
     return true;
   } catch (err) {
     return false;
@@ -1487,7 +1496,74 @@ function logoutAdmin() {
 }
 
 /* -------------------------------------------------------------------------
-   20. INIT
+   20. EKSPORT / IMPOR
+   ------------------------------------------------------------------------- */
+function exportData() {
+  const data = {
+    menus: menus.map((m) => ({
+      id: m.id, name: m.name, category: m.category,
+      price: m.price, stock: m.stock, soldToday: m.soldToday,
+      initialStock: m.initialStock, rating: m.rating, active: m.active !== false,
+      isBundle: m.isBundle, image: m.image, desc: m.desc
+    })),
+    orders,
+    cart,
+    store: { ...STORE },
+    weeklyStats: { ...weeklyStats },
+    activeCategory
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'foodsave-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+  a.click();
+  URL.revokeObjectURL(url);
+  toast('Data diekspor berhasil.', 'success');
+}
+
+function importData() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = '.json';
+  input.onchange = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (f) => {
+      try {
+        const data = JSON.parse(f.target.result);
+        if (!Array.isArray(data.menus) || !data.store) {
+          toast('File backup tidak valid (menus/store hilang).', 'warn');
+          return;
+        }
+        if (!confirm('Timpa data saat ini dengan isi file backup?')) return;
+
+        menus = data.menus.map(normalizeMenu);
+        orders = Array.isArray(data.orders)
+          ? data.orders.filter((o) => o && Array.isArray(o.items))
+          : [];
+        orderSeq = orders.reduce((a, o) => Math.max(a, Number(o.id) || 0), 0) + 1;
+        cart = Array.isArray(data.cart) ? data.cart : [];
+        Object.assign(STORE, data.store);
+        if (data.weeklyStats) Object.assign(weeklyStats, data.weeklyStats);
+        activeCategory = data.activeCategory || 'Semua';
+
+        renderCategories();
+        updateSimulation();
+        updateAnalyticsBadges();
+        toast('Data berhasil diimpor.', 'success');
+      } catch (err) {
+        toast('Gagal membaca file: ' + err.message, 'warn');
+      }
+    };
+    reader.readAsText(file);
+  };
+  input.click();
+}
+
+/* -------------------------------------------------------------------------
+   21. INIT
    ------------------------------------------------------------------------- */
 function init() {
   if (!loadState()) menus = buildMenus();
