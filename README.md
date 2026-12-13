@@ -64,6 +64,19 @@ Panel Penjual punya dua kartu tambahan:
 - Menu, stok, penjualan, dan riwayat disimpan otomatis di `localStorage` browser, jadi tidak hilang saat halaman di-refresh. **Reset data demo** mengembalikan menu default dan mengosongkan riwayat.
 - Mengubah **total porsi** ikut menyesuaikan stok; angka terjual dipotong bila total baru lebih kecil.
 
+## Ekspor & impor data
+
+Di kartu **Derajat keanggotaan waktu** (Panel Penjual) ada dua tombol tambahan:
+
+- **Eksport Data** — mengunduh seluruh data demo sebagai satu file JSON (`foodsave-backup-TTTT-BB-HH.json`).
+- **Import Data** — memilih file JSON hasil ekspor untuk menimpa data yang sedang aktif. Muncul konfirmasi lebih dulu, dan file yang tidak punya `menus`/`store` ditolak dengan peringatan.
+
+Isi file backup: daftar menu (termasuk `initialStock`, `soldToday`, status aktif), riwayat pesanan, keranjang, pengaturan jam dan permintaan, statistik mingguan, serta kategori filter yang aktif. Berguna untuk memindahkan kondisi demo ke komputer lain atau menyimpan kondisi sebelum presentasi. Data tetap hidup di `localStorage` — file ini hanya salinannya.
+
+## Tema terang & gelap
+
+Tombol bulat di kanan bawah layar mengganti tampilan antara tema terang dan gelap. Pilihan disimpan di `localStorage` (key `theme`), jadi tetap berlaku setelah halaman di-refresh; saat pertama dibuka, tema mengikuti pengaturan sistem. Perubahan tema hanya menyentuh tampilan — diskon, stok, dan data demo tidak ikut berubah.
+
 ## Variabel fuzzy
 
 | Variabel | Himpunan | Rentang |
@@ -108,7 +121,7 @@ FoodSave-Web/
 ├─ config.js    # dibuat dari .env (password login demo), tidak di-commit
 ├─ .env         # ADMIN_PASSWORD=..., tidak di-commit
 ├─ scripts/     # env-to-config.cjs: generate config.js dari .env
-├─ style.css    # font, kartu menu, slider, bar μ, toast
+├─ style.css    # font, kartu menu, slider, bar μ, toast, tema gelap
 └─ vendor/      # Tailwind + Chart.js (offline-ready)
 ```
 
@@ -118,3 +131,4 @@ FoodSave-Web/
 - Setiap pembelian di toko menambah **terjual** dan mengurangi **stok** — persis seperti transaksi nyata.
 - Tombol **Reset data demo** (Panel Penjual) mengembalikan stok, penjualan, jam, dan statistik ke kondisi awal — berguna sebelum presentasi.
 - Menu dengan penjualan tinggi ditandai badge **Laris** di halaman toko dan tidak pernah masuk daftar diskon.
+- Backup JSON dari tombol **Eksport Data** hanya berisi data demo di browser; password login tidak ikut karena disimpan terpisah di `config.js`.
